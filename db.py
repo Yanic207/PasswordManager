@@ -15,18 +15,30 @@ CLI:
 from __future__ import annotations
 
 import argparse
+from getpass import getpass
 import os
-import sqlite3
+from sqlcipher3 import dbapi2 as sqlite3
 import sys
 from pathlib import Path
 from typing import Any
+from vault import create_vault, unlock_vault
 
-DB_PATH = Path(os.getenv("PASSWORD_DB", Path(__file__).with_name("passwords.db")))
+DB_PATH = Path(
+    os.getenv("PASSWORD_DB", Path(__file__).with_name("passwords.encrypted.db"))
+)
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 
 
-def connect(db_path: Path | str = DB_PATH) -> sqlite3.Connection:
+def connect(
+    database_key: bytes,
+    db_path: Path | str = DB_PATH,
+) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path)
+
+    conn.execute(f"PRAGMA key = \"x'{database_key.hex()}'\"")
+
+    conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
