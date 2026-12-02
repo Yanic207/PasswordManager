@@ -1,3 +1,5 @@
-passwords.db
+vault.db
+vault.json
+vault.json.new
 __pycache__/
 *.pyc

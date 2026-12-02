@@ -1,39 +1,43 @@
 # PasswordManager
 
-Kleine SQLite-Datenbank für Zugangsdaten mit den Feldern `url`, `username`,
-`password` und `note`. Nur Python-Standardbibliothek, keine Installation nötig.
+Verschlüsselte Passwort-Datenbank: SQLite-Datei, verschlüsselt mit SQLCipher
+(AES-256) und HMAC-authentifiziert. Ohne Master-Passwort ist die Datei nicht
+lesbar.
 
-## Schema
+## Wie es funktioniert
 
-`schema.sql` legt die Tabelle `entries` an:
+- `vault.db` – verschlüsselte Datenbank (Tabelle `entries`)
+- `vault.json` – Salt + Argon2id-Parameter (kein Passwort, kein Schlüssel)
 
-| Spalte       | Typ     | Bedeutung                      |
-| ------------ | ------- | ------------------------------ |
-| `id`         | INTEGER | Primärschlüssel (autoincrement) |
-| `url`        | TEXT    | Webseite / Dienst (NOT NULL)    |
-| `username`   | TEXT    | Benutzername (NOT NULL)         |
-| `password`   | TEXT    | Passwort (NOT NULL)             |
-| `note`       | TEXT    | Freitext-Notiz (optional)       |
-| `created_at` | TEXT    | Zeitstempel beim Anlegen        |
-| `updated_at` | TEXT    | Zeitstempel beim Ändern         |
+Der Schlüssel ist `Argon2id(master_passwort, salt)` (64 MiB, 3 Durchgänge) und
+wird SQLCipher als Rohschlüssel übergeben. Falsches Passwort → HMAC-Prüfung
+schlägt fehl, die Datenbank lässt sich nicht öffnen.
+
+## Installation
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
 
 ## Benutzung
 
 ```bash
-python3 db.py init
-python3 db.py add https://example.com alice geheim "Mein Kommentar"
-python3 db.py list
-python3 db.py search example
-python3 db.py get 1
-python3 db.py update 1 --note "neuer Kommentar"
-python3 db.py delete 1
+.venv/bin/python db.py init                     # Vault + DB anlegen
+.venv/bin/python db.py add https://example.com alice geheim "Notiz"
+.venv/bin/python db.py list
+.venv/bin/python db.py search example
+.venv/bin/python db.py get 1
+.venv/bin/python db.py update 1 --note "neu"
+.venv/bin/python db.py delete 1
+.venv/bin/python db.py passwd                   # Master-Passwort ändern
 ```
 
-Die Datenbankdatei ist standardmäßig `passwords.db` und kann über die
-Umgebungsvariable `PASSWORD_DB` umgelenkt werden.
+`db.py` fragt das Master-Passwort jeweils per Eingabe ab.
 
-## Hinweis
+## Hinweise
 
-Die Passwörter liegen aktuell im Klartext in `passwords.db`. Für den echten
-Einsatz sollte die Datei verschlüsselt werden (z. B. SQLCipher) oder die
-Passwörter zusätzlich verschlüsselt gespeichert werden.
+- Passwort vergessen = Daten weg. Es gibt keinen Recovery-Pfad.
+- `vault.db` und `vault.json` liegen beide im Projektordner; einstellbar über
+  `PASSWORD_DB` (der Salt landet daneben).
+- Beide Dateien nicht einchecken (siehe `.gitignore`).
